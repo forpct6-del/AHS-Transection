@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: ahs-treasury
+    runtime: python
+    plan: 0.5c-512mb
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --workers 1 --threads 4 --timeout 60 app:app
+    healthCheckPath: /health
+    disk:
+      name: ahs-treasury-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: AHS_DB_PATH
+        value: /var/data/ahs_treasury.db
+      - key: AHS_SECRET_KEY
+        generateValue: true
+      - key: AHS_PASSWORD
+        sync: false

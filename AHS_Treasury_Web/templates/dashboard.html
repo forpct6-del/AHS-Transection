@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="csrf-token" content="{{ csrf_token() }}"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AHS Treasury | Daily Cash Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">AHS</div>
+      <div><strong>AHS GROUP</strong><span>Finance & Treasury</span></div>
+    </div>
+    <div class="side-label">WORKSPACE</div>
+    <a class="nav-item active" href="/"><span class="nav-icon">▦</span> Cash overview</a>
+    <div class="side-note">
+      <div class="note-icon">✦</div>
+      <strong>Daily discipline.</strong>
+      <p>Keep every receipt and expense clear, dated and accountable.</p>
+    </div>
+    <div class="sidebar-bottom">
+      <div class="user-avatar">AT</div>
+      <div class="user-copy"><strong>Accounts & Treasury</strong><span>Finance workspace</span></div>
+      <a class="logout" href="/logout" title="Log out">↗</a>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div><div class="eyebrow">FINANCE WORKSPACE / DAILY REPORT</div><h1>Cash position overview</h1><p class="subheading">A clear view of today's receipts, expenses and available cash.</p></div>
+      <div class="top-actions"><span class="secure-pill"><i></i> Private workspace</span><button class="btn btn-light" onclick="window.print()">↧ <span>Print report</span></button></div>
+    </header>
+
+    <section class="toolbar panel">
+      <div class="date-select"><label for="reportDate">REPORT DATE</label><input id="reportDate" type="date" value="{{ data.report.report_date }}"></div>
+      <div class="reported"><label for="reportedBy">REPORTED BY</label><input id="reportedBy" type="text" maxlength="120" value="{{ data.report.reported_by }}" placeholder="Enter staff name"></div>
+      <div class="toolbar-spacer"></div>
+      <button class="btn btn-primary" id="saveReport">Save report details</button>
+    </section>
+
+    <section class="metric-grid">
+      <article class="metric-card"><div class="metric-top"><span>Opening balance</span><span class="metric-icon violet">◷</span></div><div class="opening-line"><span>৳</span><input id="openingBalance" type="number" step="0.01" value="{{ '%.2f'|format(data.report.opening_balance) }}"></div><small>Cash carried forward</small></article>
+      <article class="metric-card"><div class="metric-top"><span>Cash received</span><span class="metric-icon green">↙</span></div><strong class="metric-value green-text" id="totalReceived">৳{{ '{:,.2f}'.format(data.total_received) }}</strong><small>All receipts for this report</small></article>
+      <article class="metric-card"><div class="metric-top"><span>Available cash</span><span class="metric-icon blue">▤</span></div><strong class="metric-value" id="availableCash">৳{{ '{:,.2f}'.format(data.available) }}</strong><small>Opening balance + receipts</small></article>
+      <article class="metric-card result-card {% if data.closing < 0 %}negative{% else %}positive{% endif %}" id="resultCard"><div class="metric-top"><span>Final cash position</span><span class="metric-icon" id="resultIcon">{% if data.closing < 0 %}↗{% else %}✓{% endif %}</span></div><strong class="metric-value" id="closingCash">৳{{ '{:,.2f}'.format(data.closing|abs) }}</strong><div class="result-status" id="resultStatus">{% if data.closing < 0 %}NEED TO PAY{% else %}REMAINING BALANCE{% endif %}</div></article>
+    </section>
+
+    <section class="ledger-layout">
+      <article class="panel ledger-panel">
+        <div class="panel-heading"><div><div class="section-kicker">MONEY IN</div><h2>Cash received</h2><p>Record funds received during the day.</p></div><div class="total-chip green-chip" id="receivedChip">৳{{ '{:,.2f}'.format(data.total_received) }}</div></div>
+        <form class="entry-form" id="receivedForm" data-kind="received">
+          <div class="field"><label>DATE</label><input type="date" name="transaction_date" required value="{{ data.report.report_date }}"></div>
+          <div class="field"><label>VOUCHER NO.</label><input name="voucher" required maxlength="60" placeholder="e.g. RV-001"></div>
+          <div class="field field-wide"><label>RECEIVED FROM / DESCRIPTION</label><input name="description" required maxlength="240" placeholder="Client payment, advance, cash deposit..."></div>
+          <div class="field"><label>AMOUNT (BDT)</label><input name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00"></div>
+          <button class="btn btn-green add-btn" type="submit">＋ Add receipt</button>
+        </form>
+        <div class="table-wrap"><table><thead><tr><th>DATE</th><th>VOUCHER</th><th>DESCRIPTION</th><th class="align-right">AMOUNT</th><th class="action-col"></th></tr></thead><tbody id="receivedRows">
+          {% for item in data.received %}<tr data-id="{{ item.id }}"><td>{{ item.transaction_date }}</td><td><span class="voucher">{{ item.voucher }}</span></td><td>{{ item.description }}</td><td class="amount green-text">৳{{ '{:,.2f}'.format(item.amount) }}</td><td class="action-col"><button class="delete-btn" data-delete="{{ item.id }}" aria-label="Delete entry">×</button></td></tr>{% else %}<tr class="empty-row"><td colspan="5">No receipts yet. Add the first one above.</td></tr>{% endfor %}
+        </tbody></table></div>
+        <div class="table-foot"><span id="receivedCount">{{ data.received|length }} entries</span><strong id="receivedTotalFoot">Total received <b>৳{{ '{:,.2f}'.format(data.total_received) }}</b></strong></div>
+      </article>
+
+      <article class="panel ledger-panel">
+        <div class="panel-heading"><div><div class="section-kicker expense-kicker">MONEY OUT</div><h2>Expenses & disbursements</h2><p>Track daily costs and payments made.</p></div><div class="total-chip red-chip" id="expenseChip">৳{{ '{:,.2f}'.format(data.total_expenses) }}</div></div>
+        <form class="entry-form" id="expenseForm" data-kind="expense">
+          <div class="field"><label>DATE</label><input type="date" name="transaction_date" required value="{{ data.report.report_date }}"></div>
+          <div class="field"><label>VOUCHER NO.</label><input name="voucher" required maxlength="60" placeholder="e.g. PV-001"></div>
+          <div class="field field-wide"><label>EXPENSE DESCRIPTION</label><input name="description" required maxlength="240" placeholder="Office supplies, transport, utility bill..."></div>
+          <div class="field"><label>AMOUNT (BDT)</label><input name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00"></div>
+          <button class="btn btn-dark add-btn" type="submit">＋ Add expense</button>
+        </form>
+        <div class="table-wrap"><table><thead><tr><th>DATE</th><th>VOUCHER</th><th>DESCRIPTION</th><th class="align-right">AMOUNT</th><th class="action-col"></th></tr></thead><tbody id="expenseRows">
+          {% for item in data.expenses %}<tr data-id="{{ item.id }}"><td>{{ item.transaction_date }}</td><td><span class="voucher">{{ item.voucher }}</span></td><td>{{ item.description }}</td><td class="amount red-text">৳{{ '{:,.2f}'.format(item.amount) }}</td><td class="action-col"><button class="delete-btn" data-delete="{{ item.id }}" aria-label="Delete entry">×</button></td></tr>{% else %}<tr class="empty-row"><td colspan="5">No expenses yet. Add the first one above.</td></tr>{% endfor %}
+        </tbody></table></div>
+        <div class="table-foot"><span id="expenseCount">{{ data.expenses|length }} entries</span><strong id="expenseTotalFoot">Total expenses <b>৳{{ '{:,.2f}'.format(data.total_expenses) }}</b></strong></div>
+      </article>
+    </section>
+
+    <section class="bottom-bar panel">
+      <div><div class="section-kicker">REPORT ACTIONS</div><h2>Keep your records in order</h2><p>Your entries are stored in the local database on the server.</p></div>
+      <div class="bottom-actions"><a class="btn btn-light" id="exportBtn" href="/export/{{ data.report.report_date }}.csv">⇩ Export to Excel</a><button class="btn btn-light" id="resetBtn">Reset this date</button><button class="btn btn-primary" onclick="window.print()">Print / Save PDF</button></div>
+    </section>
+    <footer>© A H S GROUP <span>Finance & Treasury • Internal daily report</span></footer>
+  </main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body></html>
